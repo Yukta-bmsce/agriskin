@@ -79,20 +79,19 @@ model_metrics = {
 # Load models (safe)
 # -----------------------
 @st.cache_resource
-def load_models():
-    # adjust filenames if needed
-    eff = tf.keras.models.load_model("EfficientNetB0_model.h5")
-    res = tf.keras.models.load_model("ResNet50_model.h5")
-    v2 = tf.keras.models.load_model("EfficientNetV2B0_model.h5")
-    return eff, res, v2
+def get_model(name):
+    """Load only the requested model and cache it."""
+    try:
+        mapping = {
+            "EfficientNetB0":"EfficientNetB0_model.h5",
+            "ResNet50":"ResNet50_model.h5",
+            "EfficientNetV2B0":"EfficientNetV2B0_model.h5",
+        }
+        return tf.keras.models.load_model(mapping[name])
+    except Exception as e:
+        st.error(f"Error loading {name}: {e}")
+        return None
 
-# try loading; show friendly message if missing
-try:
-    eff_model, res_model, v2_model = load_models()
-except Exception as e:
-    st.error("Error loading model files. Make sure the .h5 files are in this folder.")
-    st.text(str(e))
-    eff_model = res_model = v2_model = None
 
 # -----------------------
 # Helpers
@@ -270,7 +269,7 @@ with right:
         # Single-model mode
         if model_choice in ["EfficientNetB0", "ResNet50", "EfficientNetV2B0"]:
             size = (240, 240) if model_choice == "EfficientNetB0" else (224, 224)
-            model_obj = eff_model if model_choice == "EfficientNetB0" else res_model if model_choice == "ResNet50" else v2_model
+            model_obj = get_model("EfficientNetB0") if model_choice == "EfficientNetB0" else get_model("ResNet50") if model_choice == "ResNet50" else get_model("EfficientNetV2B0")
             label, conf, probs = predict(model_obj, prepare(img, size))
             meaning, cause = label_info[label]
 
@@ -292,9 +291,9 @@ F1 Score: **{model_metrics[model_choice]['f1']*100:.2f}%**
         elif model_choice == "Compare All":
             st.write("### 🔍 Model Comparison (details)")
             results = {
-                "EfficientNetB0": predict(eff_model, prepare(img, (240, 240))),
-                "ResNet50": predict(res_model, prepare(img, (224, 224))),
-                "EfficientNetV2B0": predict(v2_model, prepare(img, (224, 224))),
+                "EfficientNetB0": predict(get_model("EfficientNetB0"), prepare(img, (240, 240))),
+                "ResNet50": predict(get_model("ResNet50"), prepare(img, (224, 224))),
+                "EfficientNetV2B0": predict(get_model("EfficientNetV2B0"), prepare(img, (224, 224))),
             }
             for m, (lbl, conf, probs) in results.items():
                 meaning, cause = label_info[lbl]
@@ -312,9 +311,9 @@ F1 Score: **{model_metrics[model_choice]['f1']*100:.2f}%**
         elif model_choice == "Graph Comparison":
             st.write("### 🌈 Model Confidence Graph (neon)")
 
-            eff_pred = predict(eff_model, prepare(img, (240, 240)))
-            res_pred = predict(res_model, prepare(img, (224, 224)))
-            v2_pred = predict(v2_model, prepare(img, (224, 224)))
+            eff_pred = predict(get_model("EfficientNetB0"), prepare(img, (240, 240)))
+            res_pred = predict(get_model("ResNet50"), prepare(img, (224, 224)))
+            v2_pred = predict(get_model("EfficientNetV2B0"), prepare(img, (224, 224)))
 
             results = {
                 "EfficientNetB0": eff_pred,
